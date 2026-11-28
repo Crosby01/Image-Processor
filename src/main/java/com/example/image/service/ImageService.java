@@ -6,6 +6,9 @@ import com.example.image.repository.ImageRepository;
 import com.example.image.repository.UserRepository;
 import com.example.image.storage.SupabaseStorageService;
 
+import com.example.image.dto.ImageResponse;
+import java.util.List;
+
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -53,4 +56,42 @@ public class ImageService {
 
         return imageRepository.save(image);
     }
+
+    public List<ImageResponse> getUserImages(String userEmail) {
+
+    User user = userRepository.findByEmail(userEmail)
+            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+    return imageRepository.findByUser(user)
+            .stream()
+            .map(image -> new ImageResponse(
+                    image.getId(),
+                    image.getOriginalFilename(),
+                    image.getContentType(),
+                    image.getSize(),
+                    image.getCreatedAt()
+            ))
+            .toList();
+}
+
+public byte[] getImage(Long imageId, String userEmail) {
+
+    User user = userRepository.findByEmail(userEmail)
+            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+    Image image = imageRepository.findByIdAndUser(imageId, user)
+            .orElseThrow(() -> new IllegalArgumentException("Image not found"));
+
+    return storageService.download(image.getStorageKey());
+}
+
+public Image getImageMetadata(Long imageId, String userEmail) {
+
+    User user = userRepository.findByEmail(userEmail)
+            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+    return imageRepository.findByIdAndUser(imageId, user)
+            .orElseThrow(() -> new IllegalArgumentException("Image not found"));
+}
+
 }

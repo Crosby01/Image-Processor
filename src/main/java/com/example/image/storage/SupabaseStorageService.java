@@ -46,4 +46,24 @@ public class SupabaseStorageService {
 
         return storageKey;
     }
+
+    public byte[] download(String storageKey) {
+
+        String downloadUrl = UriComponentsBuilder
+                .fromUriString(supabaseConfig.getSupabaseUrl())
+                .path("/storage/v1/object/")
+                .pathSegment(supabaseConfig.getSupabaseBucket())
+                .pathSegment(storageKey)
+                .build()
+                .encode()
+                .toUriString();
+
+        return restClient.get()
+                .uri(downloadUrl)
+                .header("apikey", supabaseConfig.getSupabaseSecretKey())
+                .header("Authorization",
+                        "Bearer " + supabaseConfig.getSupabaseSecretKey())
+                .retrieve()
+                .body(byte[].class);
+    }
 }

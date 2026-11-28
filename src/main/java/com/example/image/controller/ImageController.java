@@ -1,3 +1,4 @@
+
 package com.example.image.controller;
 
 import com.example.image.dto.ImageResponse;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/images")
@@ -40,4 +42,29 @@ public class ImageController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
+
+    @GetMapping
+    public ResponseEntity<List<ImageResponse>> getUserImages(
+            @RequestParam String email) {
+
+        List<ImageResponse> images = imageService.getUserImages(email);
+
+        return ResponseEntity.ok(images);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<byte[]> getImage(
+            @PathVariable Long id,
+            @RequestParam String email) {
+
+        Image image = imageService.getImageMetadata(id, email);
+
+        byte[] imageData = imageService.getImage(id, email);
+
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.parseMediaType(
+                        image.getContentType()))
+                .body(imageData);
+    }
+    
 }
