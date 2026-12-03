@@ -1,6 +1,7 @@
 
 package com.example.image.service;
 
+import com.example.image.dto.ImageMetadataResponse;
 import com.example.image.dto.ImageResponse;
 import com.example.image.entity.Image;
 import com.example.image.entity.User;
@@ -11,6 +12,9 @@ import com.example.image.storage.SupabaseStorageService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.List;
 
@@ -34,7 +38,7 @@ public class ImageService {
         public Image uploadImage(MultipartFile file, String userEmail)
                         throws IOException {
 
-                if (file.isEmpty()) {
+                if (file == null || file.isEmpty()) {
                         throw new IllegalArgumentException("Image file cannot be empty");
                 }
 
@@ -46,8 +50,10 @@ public class ImageService {
                 User user = userRepository.findByEmail(userEmail)
                                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
+                // Upload original image to Supabase and obtain its storage key.
                 String storageKey = storageService.upload(file);
 
+                // Save image metadata in PostgreSQL.
                 Image image = new Image();
                 image.setOriginalFilename(file.getOriginalFilename());
                 image.setStorageKey(storageKey);
@@ -76,11 +82,7 @@ public class ImageService {
 
         public byte[] getImage(Long imageId, String userEmail) {
 
-                User user = userRepository.findByEmail(userEmail)
-                                .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-                Image image = imageRepository.findByIdAndUser(imageId, user)
-                                .orElseThrow(() -> new IllegalArgumentException("Image not found"));
+                Image image = getImageMetadata(imageId, userEmail);
 
                 return storageService.download(image.getStorageKey());
         }
@@ -92,5 +94,37 @@ public class ImageService {
 
                 return imageRepository.findByIdAndUser(imageId, user)
                                 .orElseThrow(() -> new IllegalArgumentException("Image not found"));
+        }
+
+        public ImageMetadataResponse getImageMetadataDetails(
+                        Long imageId,
+                        String userEmail) throws IOException {
+
+                Image image = getImageMetadata(imageId, userEmail);
+                byte[] imageData = storageService.download(image.getStorageKey());
+
+                BufferedImage bufferedImage = ImageIO.read(
+                                new ByteArrayInputStream(imageData));
+
+                if (bufferedImage == null) {
+                        throw new IllegalArgumentException("Unable to read image");
+                }
+
+                String format = image.getContentType()
+                                .substring(image.getContentType().lastIndexOf("/") + 1);
+
+                if (format.equalsIgnoreCase("jpeg")) {
+                        format = "jpg";
+                }
+
+                return new ImageMetadataResponse(
+                                image.getId(),
+                                image.getOriginalFilename(),
+                                image.getContentType(),
+                                image.getSize(),
+                                bufferedImage.getWidth(),
+                                bufferedImage.getHeight(),
+                                format,
+                                image.getCreatedAt());
         }
 }

@@ -3,6 +3,9 @@ package com.example.image.service;
 
 import com.example.image.util.WatermarkPreset;
 
+import com.example.image.util.ImageFilter;
+
+
 import net.coobird.thumbnailator.Thumbnails;
 import net.coobird.thumbnailator.filters.Flip;
 
@@ -262,6 +265,88 @@ public class ImageProcessingService {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
 
         ImageIO.write(watermarked, "png", outputStream);
+
+        return outputStream.toByteArray();
+    }
+
+    public byte[] applyFilter(byte[] originalImage, ImageFilter filter)
+            throws IOException {
+
+        if (originalImage == null || originalImage.length == 0) {
+            throw new IllegalArgumentException("Image cannot be empty");
+        }
+
+        if (filter == null) {
+            throw new IllegalArgumentException("Filter is required");
+        }
+
+        BufferedImage image = ImageIO.read(
+                new ByteArrayInputStream(originalImage));
+
+        if (image == null) {
+            throw new IllegalArgumentException("Invalid image");
+        }
+
+        BufferedImage filteredImage = new BufferedImage(
+                image.getWidth(),
+                image.getHeight(),
+                BufferedImage.TYPE_INT_RGB);
+
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+
+                Color originalColor = new Color(image.getRGB(x, y));
+
+                int red = originalColor.getRed();
+                int green = originalColor.getGreen();
+                int blue = originalColor.getBlue();
+
+                Color newColor;
+
+                switch (filter) {
+
+                    case GRAYSCALE -> {
+                        int gray = (red + green + blue) / 3;
+                        newColor = new Color(gray, gray, gray);
+                    }
+
+                    case SEPIA -> {
+                        int sepiaRed = Math.min(
+                                255,
+                                (int) (0.393 * red + 0.769 * green + 0.189 * blue));
+
+                        int sepiaGreen = Math.min(
+                                255,
+                                (int) (0.349 * red + 0.686 * green + 0.168 * blue));
+
+                        int sepiaBlue = Math.min(
+                                255,
+                                (int) (0.272 * red + 0.534 * green + 0.131 * blue));
+
+                        newColor = new Color(
+                                sepiaRed,
+                                sepiaGreen,
+                                sepiaBlue);
+                    }
+
+                    case INVERT -> {
+                        newColor = new Color(
+                                255 - red,
+                                255 - green,
+                                255 - blue);
+                    }
+
+                    default -> throw new IllegalArgumentException(
+                            "Unsupported filter");
+                }
+
+                filteredImage.setRGB(x, y, newColor.getRGB());
+            }
+        }
+
+        ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
+
+        ImageIO.write(filteredImage, "png", outputStream);
 
         return outputStream.toByteArray();
     }

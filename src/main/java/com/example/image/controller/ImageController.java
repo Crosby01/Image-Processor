@@ -1,12 +1,12 @@
 
 package com.example.image.controller;
 
-import com.example.image.util.WatermarkPreset;
-
 import com.example.image.dto.ImageResponse;
 import com.example.image.entity.Image;
 import com.example.image.service.ImageProcessingService;
 import com.example.image.service.ImageService;
+import com.example.image.util.ImageFilter;
+import com.example.image.util.WatermarkPreset;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -18,6 +18,8 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.IOException;
 import java.util.List;
 
+import com.example.image.dto.ImageMetadataResponse;
+
 @RestController
 @RequestMapping("/api/images")
 public class ImageController {
@@ -28,7 +30,6 @@ public class ImageController {
         public ImageController(
                         ImageService imageService,
                         ImageProcessingService imageProcessingService) {
-
                 this.imageService = imageService;
                 this.imageProcessingService = imageProcessingService;
         }
@@ -38,9 +39,7 @@ public class ImageController {
                         @RequestParam("file") MultipartFile file,
                         Authentication authentication) throws IOException {
 
-                Image image = imageService.uploadImage(
-                                file,
-                                authentication.getName());
+                Image image = imageService.uploadImage(file, authentication.getName());
 
                 ImageResponse response = new ImageResponse(
                                 image.getId(),
@@ -55,10 +54,7 @@ public class ImageController {
         @GetMapping
         public ResponseEntity<List<ImageResponse>> getUserImages(
                         @RequestParam String email) {
-
-                List<ImageResponse> images = imageService.getUserImages(email);
-
-                return ResponseEntity.ok(images);
+                return ResponseEntity.ok(imageService.getUserImages(email));
         }
 
         @GetMapping("/{id}")
@@ -70,8 +66,7 @@ public class ImageController {
                 byte[] imageData = imageService.getImage(id, email);
 
                 return ResponseEntity.ok()
-                                .contentType(MediaType.parseMediaType(
-                                                image.getContentType()))
+                                .contentType(MediaType.parseMediaType(image.getContentType()))
                                 .body(imageData);
         }
 
@@ -83,165 +78,152 @@ public class ImageController {
                         @RequestParam int height) throws IOException {
 
                 Image image = imageService.getImageMetadata(id, email);
-                byte[] originalImage = imageService.getImage(id, email);
-
-                byte[] resizedImage = imageProcessingService.resize(
-                                originalImage,
-                                width,
-                                height);
+                byte[] result = imageProcessingService.resize(
+                                imageService.getImage(id, email), width, height);
 
                 return ResponseEntity.ok()
-                                .contentType(MediaType.parseMediaType(
-                                                image.getContentType()))
-                                .body(resizedImage);
+                                .contentType(MediaType.parseMediaType(image.getContentType()))
+                                .body(result);
         }
 
+        @GetMapping("/{id}/crop")
+        public ResponseEntity<byte[]> cropImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam int x,
+                        @RequestParam int y,
+                        @RequestParam int width,
+                        @RequestParam int height) throws IOException {
 
-@GetMapping("/{id}/crop")
-public ResponseEntity<byte[]> cropImage(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam int x,
-                @RequestParam int y,
-                @RequestParam int width,
-                @RequestParam int height) throws IOException {
+                Image image = imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.crop(
+                                imageService.getImage(id, email), x, y, width, height);
 
-        Image image = imageService.getImageMetadata(id, email);
+                return ResponseEntity.ok()
+                                .contentType(MediaType.parseMediaType(image.getContentType()))
+                                .body(result);
+        }
 
-        byte[] originalImage = imageService.getImage(id, email);
+        @GetMapping("/{id}/rotate")
+        public ResponseEntity<byte[]> rotateImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam int angle) throws IOException {
 
-        byte[] croppedImage = imageProcessingService.crop(
-                        originalImage,
-                        x,
-                        y,
-                        width,
-                        height);
+                Image image = imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.rotate(
+                                imageService.getImage(id, email), angle);
 
-        return ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(
-                                        image.getContentType()))
-                        .body(croppedImage);
-}
+                return ResponseEntity.ok()
+                                .contentType(MediaType.parseMediaType(image.getContentType()))
+                                .body(result);
+        }
 
-@GetMapping("/{id}/rotate")
-public ResponseEntity<byte[]> rotateImage(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam int angle) throws IOException {
+        @GetMapping("/{id}/compress")
+        public ResponseEntity<byte[]> compressImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam float quality) throws IOException {
 
-        Image image = imageService.getImageMetadata(id, email);
+                imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.compress(
+                                imageService.getImage(id, email), quality);
 
-        byte[] originalImage = imageService.getImage(id, email);
+                return ResponseEntity.ok()
+                                .contentType(MediaType.IMAGE_JPEG)
+                                .body(result);
+        }
 
-        byte[] rotatedImage = imageProcessingService.rotate(
-                        originalImage,
-                        angle);
+        @GetMapping("/{id}/convert")
+        public ResponseEntity<byte[]> convertImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam String format) throws IOException {
 
-        return ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(
-                                        image.getContentType()))
-                        .body(rotatedImage);
-}
+                imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.convertFormat(
+                                imageService.getImage(id, email), format);
 
-@GetMapping("/{id}/compress")
-public ResponseEntity<byte[]> compressImage(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam float quality) throws IOException {
+                String contentType = switch (format.toLowerCase()) {
+                        case "jpg", "jpeg" -> "image/jpeg";
+                        case "png" -> "image/png";
+                        case "gif" -> "image/gif";
+                        case "bmp" -> "image/bmp";
+                        default -> throw new IllegalArgumentException("Unsupported image format");
+                };
 
-        Image image = imageService.getImageMetadata(id, email);
+                return ResponseEntity.ok()
+                                .contentType(MediaType.parseMediaType(contentType))
+                                .body(result);
+        }
 
-        byte[] originalImage = imageService.getImage(id, email);
+        @GetMapping("/{id}/flip")
+        public ResponseEntity<byte[]> flipImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam String direction) throws IOException {
 
-        byte[] compressedImage = imageProcessingService.compress(
-                        originalImage,
-                        quality);
+                Image image = imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.flip(
+                                imageService.getImage(id, email), direction);
 
-        return ResponseEntity.ok()
-                        .contentType(MediaType.IMAGE_JPEG)
-                        .body(compressedImage);
-}
+                return ResponseEntity.ok()
+                                .contentType(MediaType.parseMediaType(image.getContentType()))
+                                .body(result);
+        }
 
-@GetMapping("/{id}/convert")
-public ResponseEntity<byte[]> convertImage(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam String format) throws IOException {
+        @GetMapping("/{id}/watermark")
+        public ResponseEntity<byte[]> watermarkImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam WatermarkPreset preset) throws IOException {
 
-        Image image = imageService.getImageMetadata(id, email);
+                imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.addWatermark(
+                                imageService.getImage(id, email), preset);
 
-        byte[] originalImage = imageService.getImage(id, email);
+                return ResponseEntity.ok()
+                                .contentType(MediaType.IMAGE_PNG)
+                                .body(result);
+        }
 
-        byte[] convertedImage = imageProcessingService.convertFormat(
-                        originalImage,
-                        format);
+        @GetMapping("/{id}/watermark/custom")
+        public ResponseEntity<byte[]> customWatermark(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam String text) throws IOException {
 
-        String contentType = switch (format.toLowerCase()) {
-                case "jpg", "jpeg" -> "image/jpeg";
-                case "png" -> "image/png";
-                case "gif" -> "image/gif";
-                case "bmp" -> "image/bmp";
-                default -> throw new IllegalArgumentException(
-                                "Unsupported image format");
-        };
+                imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.addCustomWatermark(
+                                imageService.getImage(id, email), text);
 
-        return ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(contentType))
-                        .body(convertedImage);
-}
+                return ResponseEntity.ok()
+                                .contentType(MediaType.IMAGE_PNG)
+                                .body(result);
+        }
 
-@GetMapping("/{id}/flip")
-public ResponseEntity<byte[]> flipImage(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam String direction) throws IOException {
+        @GetMapping("/{id}/filter")
+        public ResponseEntity<byte[]> filterImage(
+                        @PathVariable Long id,
+                        @RequestParam String email,
+                        @RequestParam ImageFilter type) throws IOException {
 
-        Image image = imageService.getImageMetadata(id, email);
-        byte[] originalImage = imageService.getImage(id, email);
+                imageService.getImageMetadata(id, email);
+                byte[] result = imageProcessingService.applyFilter(
+                                imageService.getImage(id, email), type);
 
-        byte[] flippedImage = imageProcessingService.flip(
-                        originalImage, direction);
+                return ResponseEntity.ok()
+                                .contentType(MediaType.IMAGE_PNG)
+                                .body(result);
+        }
 
-        return ResponseEntity.ok()
-                        .contentType(MediaType.parseMediaType(
-                                        image.getContentType()))
-                        .body(flippedImage);
-}
+        @GetMapping("/{id}/metadata")
+        public ResponseEntity<ImageMetadataResponse> getImageMetadataDetails(
+                        @PathVariable Long id,
+                        @RequestParam String email) throws IOException {
 
-@GetMapping("/{id}/watermark")
-public ResponseEntity<byte[]> watermarkImage(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam WatermarkPreset preset) throws IOException {
+                ImageMetadataResponse metadata = imageService.getImageMetadataDetails(id, email);
 
-        Image image = imageService.getImageMetadata(id, email);
-        byte[] originalImage = imageService.getImage(id, email);
-
-        byte[] watermarkedImage = imageProcessingService.addWatermark(
-                        originalImage,
-                        preset);
-
-        return ResponseEntity.ok()
-                        .contentType(MediaType.IMAGE_PNG)
-                        .body(watermarkedImage);
-}
-
-@GetMapping("/{id}/watermark/custom")
-public ResponseEntity<byte[]> customWatermark(
-                @PathVariable Long id,
-                @RequestParam String email,
-                @RequestParam String text) throws IOException {
-
-        Image image = imageService.getImageMetadata(id, email);
-        byte[] originalImage = imageService.getImage(id, email);
-
-        byte[] watermarkedImage = imageProcessingService.addCustomWatermark(
-                        originalImage,
-                        text);
-
-        return ResponseEntity.ok()
-                        .contentType(MediaType.IMAGE_PNG)
-                        .body(watermarkedImage);
-}
-
+                return ResponseEntity.ok(metadata);
+        }
 }
