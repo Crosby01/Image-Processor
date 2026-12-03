@@ -1,6 +1,8 @@
 
 package com.example.image.controller;
 
+import com.example.image.util.WatermarkPreset;
+
 import com.example.image.dto.ImageResponse;
 import com.example.image.entity.Image;
 import com.example.image.service.ImageProcessingService;
@@ -206,5 +208,40 @@ public ResponseEntity<byte[]> flipImage(
                         .body(flippedImage);
 }
 
+@GetMapping("/{id}/watermark")
+public ResponseEntity<byte[]> watermarkImage(
+                @PathVariable Long id,
+                @RequestParam String email,
+                @RequestParam WatermarkPreset preset) throws IOException {
+
+        Image image = imageService.getImageMetadata(id, email);
+        byte[] originalImage = imageService.getImage(id, email);
+
+        byte[] watermarkedImage = imageProcessingService.addWatermark(
+                        originalImage,
+                        preset);
+
+        return ResponseEntity.ok()
+                        .contentType(MediaType.IMAGE_PNG)
+                        .body(watermarkedImage);
+}
+
+@GetMapping("/{id}/watermark/custom")
+public ResponseEntity<byte[]> customWatermark(
+                @PathVariable Long id,
+                @RequestParam String email,
+                @RequestParam String text) throws IOException {
+
+        Image image = imageService.getImageMetadata(id, email);
+        byte[] originalImage = imageService.getImage(id, email);
+
+        byte[] watermarkedImage = imageProcessingService.addCustomWatermark(
+                        originalImage,
+                        text);
+
+        return ResponseEntity.ok()
+                        .contentType(MediaType.IMAGE_PNG)
+                        .body(watermarkedImage);
+}
 
 }

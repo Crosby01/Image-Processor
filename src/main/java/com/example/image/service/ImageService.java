@@ -1,97 +1,96 @@
+
 package com.example.image.service;
 
+import com.example.image.dto.ImageResponse;
 import com.example.image.entity.Image;
 import com.example.image.entity.User;
 import com.example.image.repository.ImageRepository;
 import com.example.image.repository.UserRepository;
 import com.example.image.storage.SupabaseStorageService;
 
-import com.example.image.dto.ImageResponse;
-import java.util.List;
-
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.util.List;
 
 @Service
 public class ImageService {
 
-    private final ImageRepository imageRepository;
-    private final UserRepository userRepository;
-    private final SupabaseStorageService storageService;
+        private final ImageRepository imageRepository;
+        private final UserRepository userRepository;
+        private final SupabaseStorageService storageService;
 
-    public ImageService(
-            ImageRepository imageRepository,
-            UserRepository userRepository,
-            SupabaseStorageService storageService) {
-        this.imageRepository = imageRepository;
-        this.userRepository = userRepository;
-        this.storageService = storageService;
-    }
+        public ImageService(
+                        ImageRepository imageRepository,
+                        UserRepository userRepository,
+                        SupabaseStorageService storageService) {
 
-    public Image uploadImage(MultipartFile file, String userEmail)
-            throws IOException {
-
-        if (file.isEmpty()) {
-            throw new IllegalArgumentException("Image file cannot be empty");
+                this.imageRepository = imageRepository;
+                this.userRepository = userRepository;
+                this.storageService = storageService;
         }
 
-        if (file.getContentType() == null ||
-                !file.getContentType().startsWith("image/")) {
-            throw new IllegalArgumentException("Only image files are allowed");
+        public Image uploadImage(MultipartFile file, String userEmail)
+                        throws IOException {
+
+                if (file.isEmpty()) {
+                        throw new IllegalArgumentException("Image file cannot be empty");
+                }
+
+                if (file.getContentType() == null ||
+                                !file.getContentType().startsWith("image/")) {
+                        throw new IllegalArgumentException("Only image files are allowed");
+                }
+
+                User user = userRepository.findByEmail(userEmail)
+                                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+
+                String storageKey = storageService.upload(file);
+
+                Image image = new Image();
+                image.setOriginalFilename(file.getOriginalFilename());
+                image.setStorageKey(storageKey);
+                image.setContentType(file.getContentType());
+                image.setSize(file.getSize());
+                image.setUser(user);
+
+                return imageRepository.save(image);
         }
 
-        User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new IllegalArgumentException("User not found"));
+        public List<ImageResponse> getUserImages(String userEmail) {
 
-        String storageKey = storageService.upload(file);
+                User user = userRepository.findByEmail(userEmail)
+                                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        Image image = new Image();
-        image.setOriginalFilename(file.getOriginalFilename());
-        image.setStorageKey(storageKey);
-        image.setContentType(file.getContentType());
-        image.setSize(file.getSize());
-        image.setUser(user);
+                return imageRepository.findByUser(user)
+                                .stream()
+                                .map(image -> new ImageResponse(
+                                                image.getId(),
+                                                image.getOriginalFilename(),
+                                                image.getContentType(),
+                                                image.getSize(),
+                                                image.getCreatedAt()))
+                                .toList();
+        }
 
-        return imageRepository.save(image);
-    }
+        public byte[] getImage(Long imageId, String userEmail) {
 
-    public List<ImageResponse> getUserImages(String userEmail) {
+                User user = userRepository.findByEmail(userEmail)
+                                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-    User user = userRepository.findByEmail(userEmail)
-            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                Image image = imageRepository.findByIdAndUser(imageId, user)
+                                .orElseThrow(() -> new IllegalArgumentException("Image not found"));
 
-    return imageRepository.findByUser(user)
-            .stream()
-            .map(image -> new ImageResponse(
-                    image.getId(),
-                    image.getOriginalFilename(),
-                    image.getContentType(),
-                    image.getSize(),
-                    image.getCreatedAt()
-            ))
-            .toList();
-}
+                return storageService.download(image.getStorageKey());
+        }
 
-public byte[] getImage(Long imageId, String userEmail) {
+        public Image getImageMetadata(Long imageId, String userEmail) {
 
-    User user = userRepository.findByEmail(userEmail)
-            .orElseThrow(() -> new IllegalArgumentException("User not found"));
+                User user = userRepository.findByEmail(userEmail)
+                                .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-    Image image = imageRepository.findByIdAndUser(imageId, user)
-            .orElseThrow(() -> new IllegalArgumentException("Image not found"));
-
-    return storageService.download(image.getStorageKey());
-}
-
-public Image getImageMetadata(Long imageId, String userEmail) {
-
-    User user = userRepository.findByEmail(userEmail)
-            .orElseThrow(() -> new IllegalArgumentException("User not found"));
-
-    return imageRepository.findByIdAndUser(imageId, user)
-            .orElseThrow(() -> new IllegalArgumentException("Image not found"));
-}
-
+                return imageRepository.findByIdAndUser(imageId, user)
+                                .orElseThrow(() -> new IllegalArgumentException("Image not found"));
+        }
 }
