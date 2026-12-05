@@ -1,6 +1,8 @@
 
 package com.example.image.service;
 
+import java.awt.image.BufferedImage;
+
 import com.example.image.dto.ImageMetadataResponse;
 import com.example.image.dto.ImageResponse;
 import com.example.image.entity.Image;
@@ -13,10 +15,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 public class ImageService {
@@ -47,10 +53,13 @@ public class ImageService {
                         throw new IllegalArgumentException("Only image files are allowed");
                 }
 
+                // Validate the actual image content, not just the supplied MIME type.
+                validateImage(file);
+
                 User user = userRepository.findByEmail(userEmail)
                                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-                // Upload original image to Supabase and obtain its storage key.
+                // Upload original image to Supabase.
                 String storageKey = storageService.upload(file);
 
                 // Save image metadata in PostgreSQL.
@@ -62,6 +71,56 @@ public class ImageService {
                 image.setUser(user);
 
                 return imageRepository.save(image);
+        }
+
+        private void validateImage(MultipartFile file) throws IOException {
+
+                try (ImageInputStream input = ImageIO.createImageInputStream(
+                                file.getInputStream())) {
+
+                        if (input == null) {
+                                throw new IllegalArgumentException("Invalid image file");
+                        }
+
+                        Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
+
+                        if (!readers.hasNext()) {
+                                throw new IllegalArgumentException(
+                                                "File is not a valid or supported image");
+                        }
+
+                        ImageReader reader = readers.next();
+
+                        try {
+                                reader.setInput(input, true, true);
+
+                                int width = reader.getWidth(0);
+                                int height = reader.getHeight(0);
+
+                                if (width <= 0 || height <= 0) {
+                                        throw new IllegalArgumentException(
+                                                        "Invalid image dimensions");
+                                }
+
+                                long totalPixels = (long) width * height;
+
+                                if (totalPixels > 40_000_000L) {
+                                        throw new IllegalArgumentException(
+                                                        "Image dimensions are too large");
+                                }
+
+                                String format = reader.getFormatName()
+                                                .toLowerCase(Locale.ROOT);
+
+                                if (!format.matches("jpeg|jpg|png|gif|bmp")) {
+                                        throw new IllegalArgumentException(
+                                                        "Unsupported image format");
+                                }
+
+                        } finally {
+                                reader.dispose();
+                        }
+                }
         }
 
         public List<ImageResponse> getUserImages(String userEmail) {

@@ -1,6 +1,7 @@
 
 package com.example.image.controller;
 
+import com.example.image.dto.ImageMetadataResponse;
 import com.example.image.dto.ImageResponse;
 import com.example.image.entity.Image;
 import com.example.image.service.ImageProcessingService;
@@ -17,8 +18,6 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.List;
-
-import com.example.image.dto.ImageMetadataResponse;
 
 @RestController
 @RequestMapping("/api/images")
@@ -39,7 +38,8 @@ public class ImageController {
                         @RequestParam("file") MultipartFile file,
                         Authentication authentication) throws IOException {
 
-                Image image = imageService.uploadImage(file, authentication.getName());
+                Image image = imageService.uploadImage(
+                                file, authentication.getName());
 
                 ImageResponse response = new ImageResponse(
                                 image.getId(),
@@ -53,14 +53,18 @@ public class ImageController {
 
         @GetMapping
         public ResponseEntity<List<ImageResponse>> getUserImages(
-                        @RequestParam String email) {
-                return ResponseEntity.ok(imageService.getUserImages(email));
+                        Authentication authentication) {
+
+                return ResponseEntity.ok(
+                                imageService.getUserImages(authentication.getName()));
         }
 
         @GetMapping("/{id}")
         public ResponseEntity<byte[]> getImage(
                         @PathVariable Long id,
-                        @RequestParam String email) {
+                        Authentication authentication) {
+
+                String email = authentication.getName();
 
                 Image image = imageService.getImageMetadata(id, email);
                 byte[] imageData = imageService.getImage(id, email);
@@ -73,9 +77,11 @@ public class ImageController {
         @GetMapping("/{id}/resize")
         public ResponseEntity<byte[]> resizeImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
                         @RequestParam int width,
-                        @RequestParam int height) throws IOException {
+                        @RequestParam int height,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 Image image = imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.resize(
@@ -89,11 +95,13 @@ public class ImageController {
         @GetMapping("/{id}/crop")
         public ResponseEntity<byte[]> cropImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
                         @RequestParam int x,
                         @RequestParam int y,
                         @RequestParam int width,
-                        @RequestParam int height) throws IOException {
+                        @RequestParam int height,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 Image image = imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.crop(
@@ -107,8 +115,10 @@ public class ImageController {
         @GetMapping("/{id}/rotate")
         public ResponseEntity<byte[]> rotateImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam int angle) throws IOException {
+                        @RequestParam int angle,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 Image image = imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.rotate(
@@ -122,8 +132,10 @@ public class ImageController {
         @GetMapping("/{id}/compress")
         public ResponseEntity<byte[]> compressImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam float quality) throws IOException {
+                        @RequestParam float quality,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.compress(
@@ -137,8 +149,10 @@ public class ImageController {
         @GetMapping("/{id}/convert")
         public ResponseEntity<byte[]> convertImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam String format) throws IOException {
+                        @RequestParam String format,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.convertFormat(
@@ -149,7 +163,8 @@ public class ImageController {
                         case "png" -> "image/png";
                         case "gif" -> "image/gif";
                         case "bmp" -> "image/bmp";
-                        default -> throw new IllegalArgumentException("Unsupported image format");
+                        default -> throw new IllegalArgumentException(
+                                        "Unsupported image format");
                 };
 
                 return ResponseEntity.ok()
@@ -160,8 +175,10 @@ public class ImageController {
         @GetMapping("/{id}/flip")
         public ResponseEntity<byte[]> flipImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam String direction) throws IOException {
+                        @RequestParam String direction,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 Image image = imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.flip(
@@ -175,8 +192,10 @@ public class ImageController {
         @GetMapping("/{id}/watermark")
         public ResponseEntity<byte[]> watermarkImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam WatermarkPreset preset) throws IOException {
+                        @RequestParam WatermarkPreset preset,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.addWatermark(
@@ -190,8 +209,10 @@ public class ImageController {
         @GetMapping("/{id}/watermark/custom")
         public ResponseEntity<byte[]> customWatermark(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam String text) throws IOException {
+                        @RequestParam String text,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.addCustomWatermark(
@@ -205,8 +226,10 @@ public class ImageController {
         @GetMapping("/{id}/filter")
         public ResponseEntity<byte[]> filterImage(
                         @PathVariable Long id,
-                        @RequestParam String email,
-                        @RequestParam ImageFilter type) throws IOException {
+                        @RequestParam ImageFilter type,
+                        Authentication authentication) throws IOException {
+
+                String email = authentication.getName();
 
                 imageService.getImageMetadata(id, email);
                 byte[] result = imageProcessingService.applyFilter(
@@ -220,9 +243,10 @@ public class ImageController {
         @GetMapping("/{id}/metadata")
         public ResponseEntity<ImageMetadataResponse> getImageMetadataDetails(
                         @PathVariable Long id,
-                        @RequestParam String email) throws IOException {
+                        Authentication authentication) throws IOException {
 
-                ImageMetadataResponse metadata = imageService.getImageMetadataDetails(id, email);
+                ImageMetadataResponse metadata = imageService.getImageMetadataDetails(
+                                id, authentication.getName());
 
                 return ResponseEntity.ok(metadata);
         }
